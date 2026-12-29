@@ -1,0 +1,68 @@
+/* phones: even button dock, menus open as a sheet, nothing on top of anything */
+@media (max-width: 700px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  body #ui {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 0 8px;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  body #ui > button,
+  body #ui .grp > button {
+    width: 100%;
+    min-height: 44px;
+  }
+  body #ui .grp {
+    position: static;
+  }
+  body #ui .pan {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+    max-height: 45vh;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 8px;
+    background: rgba(5, 10, 22, 0.94);
+    border: 1px solid rgba(150, 185, 235, 0.35);
+    border-radius: 12px;
+    overscroll-behavior: contain;
+  }
+  body #ui .grp.open .pan {
+    display: grid;
+  }
+  body #ui .pan > * {
+    min-height: 44px;
+    width: 100%;
+  }
+  body #credit {
+    left: 8px;
+    right: 8px;
+    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  body #bMute {
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 8px !important;
+  }
+  body:has(#ui .grp.open) #bMute {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  body #ui {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  body #ui .pan {
+    grid-template-columns: repeat(4, 1fr);
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    max-height: 55vh;
+  }
+  body #bMute {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}

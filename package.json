@@ -1,0 +1,47 @@
+{
+  "name": "destiny-flight-tour",
+  "version": "1.0.0",
+  "description": "Destiny flight tour",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "author": "Destiny flight tour",
+  "build": {
+    "appId": "destiny.flight.tour",
+    "productName": "Destiny Flight Tour",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "icon.ico",
+      "icon.png"
+    ],
+    "electronVersion": "45.8.2",
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Destiny-Flight-Tour-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Destiny-Flight-Tour-Portable-${version}.${ext}"
+    }
+  }
+}
