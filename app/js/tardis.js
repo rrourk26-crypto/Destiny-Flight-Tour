@@ -2,7 +2,8 @@
 var TD = {
   g: null,
   loading: !1,
-  here: nn.get("tdHere", 0) === 1,
+  here: !1,
+  away: null,
   aboard: !1,
   told: !1,
   found: !1,
@@ -39,21 +40,18 @@ var TD = {
   snd: null,
   loop: null,
   pos() {
-    const c = Oh().cycle,
-      [x, y] = Qx(0.35),
-      r = Math.hypot(x, y),
-      f = ((Math.max(0, Date.now() - di) % c) / c) * 6.2832,
-      a = Math.atan2(y, x) - 2 * f,
-      k = r * (1 + 0.35 * Math.sin(3 * f));
-    return [k * Math.cos(a), k * Math.sin(a)];
+    return WANDER.get("td", this.here || this.aboard);
   },
   odds() {
     return Math.max(0.05, 0.9 * Math.exp(-((NAV.gap(NAV.pos(), this.pos()) / 0.16) ** 2)));
   },
   meet(sought) {
+    this.here && !sought && WANDER.move("td");
+    sought = sought && WANDER.chase("td");
     ((this.here = ec().phase !== "coast" && (!!sought || Math.random() < this.odds())),
       (this.told = !1),
-      nn.set("tdHere", this.here ? 1 : 0));
+      nn.set("tdHere", this.here ? 1 : 0),
+      this.here && shipLog("TARDIS sighted nearby"));
   },
   async load() {
     if (this.g || this.loading) return;
@@ -349,7 +347,48 @@ void main(){float z=vZ+uDist,a=atan(vD.y,vD.x)+z*.011+uTime*.25;vec3 q=vec3(cos(
       this.leaving ||
       ((this.leaving = 0.001), this.cap("Normal space", "Leaving the vortex"), this.labels());
   },
+  /* the vortex always lets her out somewhere else: a new place on the map, and new surroundings */
+  elsewhere() {
+    WANDER.move("td");
+    ((this.here = !1), nn.set("tdHere", 0), (this.told = !0));
+  },
+  newSky() {
+    this.away ||
+      (this.away = {
+        hue: os.hue.value,
+        pos: pi.position.clone(),
+        key: Zt.key,
+        group: Zt.group,
+        empty: EMPTY,
+        ship: zt.visible,
+      });
+    os.hue.value = (os.hue.value + 0.2 + Math.random() * 0.6) % 1;
+    pi.position.set((Math.random() < 0.5 ? -1 : 1) * en(6e3, 11e3), en(-5e3, 3e3), en(-15e3, -9e3));
+    ac();
+    EMPTY = !1;
+    Zt.group && Zt.group.position.copy(pi.position);
+    this.p.set(0, 0, 0);
+  },
+  homeSky() {
+    const a = this.away;
+    if (!a) return;
+    Zt.group && PW.remove(Zt.group);
+    a.group && PW.add(a.group);
+    ((Zt.group = a.group), (Zt.key = a.key), (os.hue.value = a.hue), (EMPTY = a.empty));
+    (pi.position.copy(a.pos), (zt.visible = a.ship), (this.away = null));
+  },
+  whereNow() {
+    const [x, y] = this.pos();
+    let best = null,
+      d = 1e9;
+    for (const o of NAV.systems()) {
+      const q = Math.hypot(o.x - x, o.y - y);
+      q < d && ((d = q), (best = o));
+    }
+    return best ? "Somewhere else, near " + best.name : "Somewhere else";
+  },
   arrive() {
+    (this.elsewhere(), this.newSky());
     (this.toSpace(),
       this.hush(4.5, 2),
       (this.phase = "out"),
@@ -358,7 +397,8 @@ void main(){float z=vZ+uDist,a=atan(vD.y,vD.x)+z*.011+uTime*.25;vec3 q=vec3(cos(
       this.fade(0),
       (this.flashA = 1),
       (this.from = this.p.clone()),
-      this.cap("TARDIS", "Materialising"),
+      this.cap("TARDIS", this.whereNow()),
+      shipLog("TARDIS left the vortex. " + this.whereNow()),
       this.labels());
   },
   /* ---- what happens each frame ---- */
@@ -816,6 +856,7 @@ void main(){float z=vZ+uDist,a=atan(vD.y,vD.x)+z*.011+uTime*.25;vec3 q=vec3(cos(
     if (!RD.normal())
       return void (Ae("status").textContent = "The TARDIS can only be visited during sublight cruise");
     (RD.aboard && RD.leave(), this.load(), this.build());
+    shipLog("Visited the TARDIS");
     (PILOT.el && !PILOT.el.hidden && PILOT.act("off"), war.on && war.clear());
     ((this.aboard = !0),
       (aoPass.enabled = !1),
@@ -837,6 +878,8 @@ void main(){float z=vZ+uDist,a=atan(vD.y,vD.x)+z*.011+uTime*.25;vec3 q=vec3(cos(
       this.cap("TARDIS", "Police public call box"));
   },
   leave() {
+    (this.phase === "in" || this.phase === "vortex") && this.elsewhere();
+    this.homeSky();
     (this.hush(1.8),
       this.phase === "vortex" && this.toSpace(),
       (this.phase = "space"),
@@ -873,6 +916,8 @@ void main(){float z=vZ+uDist,a=atan(vD.y,vD.x)+z*.011+uTime*.25;vec3 q=vec3(cos(
     }
     if (!this.g) return void this.load();
     (this.phase !== "vortex" && this.place(), this.move(dt));
+    /* Destiny is not here while the TARDIS is somewhere else */
+    this.away && (zt.visible = un.visible = Bi.visible = ar.visible = !1);
     if (this.aboard) {
       this.phase !== "space" && this.phase !== "out" && this.sound();
       (this.camera(dt),

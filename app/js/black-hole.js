@@ -24,6 +24,7 @@ var BH = {
           }
         : null;
     nn.set("blackHole", this.s);
+    this.s && shipLog("Black hole sighted. Holding a safe distance");
     return this.s;
   },
   tell() {

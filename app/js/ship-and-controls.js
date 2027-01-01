@@ -494,6 +494,12 @@ Ae("bTD").onclick = () => TD.toggle();
   setInterval(() => {
     if (lr || document.hidden) return;
     logGates();
+    for (const m of out)
+      if (!m.dial && !m.logged) {
+        m.logged = true;
+        shipLog("Team of " + m.who.length + " went through the gate to " + S.worlds[m.id].name);
+      }
+    S.log && S.log !== S.logged && shipLog((S.logged = S.log));
     let dirty = false;
     if (_t === "ftl" && out.length) {
       if (free)
@@ -651,7 +657,7 @@ border:2px solid rgba(95,185,255,.85);clip-path:polygon(0 22px,22px 0,calc(100% 
     d.querySelector("summary").remove();
     return [t, d.innerHTML];
   });
-  const pages = [["Ship Status", null], ["Crew", null], ["Stargate Network", null], ...records],
+  const pages = [["Ship Status", null], ["Crew", null], ["Stargate Network", null], ["Battle Log", null], ["Ship's Log", null], ...records],
     nav = box.querySelector("nav"),
     main = box.querySelector("main"),
     lang = box.querySelector('[data-x="lang"]');
@@ -672,6 +678,14 @@ border:2px solid rgba(95,185,255,.85);clip-path:polygon(0 22px,22px 0,calc(100% 
       now();
     } else if (n === 2) {
       netUI();
+      now();
+    } else if (n === 3) {
+      main.innerHTML = "<h3>Battle Log</h3><div></div>";
+      logSeen = "";
+      now();
+    } else if (n === 4) {
+      main.innerHTML = "<h3>Ship's Log</h3><div></div>";
+      logSeen = "";
       now();
     } else if (n) main.innerHTML = "<h3>" + pages[n][0] + "</h3>" + pages[n][1];
     else {
@@ -803,6 +817,40 @@ border:2px solid rgba(95,185,255,.85);clip-path:polygon(0 22px,22px 0,calc(100% 
       .map(([a, b, c]) => '<tr class="' + (c || "") + '"><td>' + a + "</td><td>" + b + "</td></tr>")
       .join("") +
     "</table>";
+  /* battle log: every fight Destiny has been in, newest first */
+  let logSeen = "";
+  function logView() {
+    const el = main.querySelector("div");
+    if (!el) return;
+    const list = nn.get("battleLog", []);
+    const html = list.length
+      ? '<div class="two">' +
+        list
+          .map(
+            (e) =>
+              '<div class="panel">' +
+              rows(e.title, [["When", new Date(e.when).toLocaleString()], ...e.rows]) +
+              "</div>",
+          )
+          .join("") +
+        "</div>"
+      : "<p>No battles recorded yet.</p>";
+    html !== logSeen && (el.innerHTML = logSeen = html);
+  }
+  function shipView() {
+    const el = main.querySelector("div");
+    if (!el) return;
+    const list = nn.get("shipLog", []);
+    const html = list.length
+      ? '<div class="panel">' +
+        rows(
+          "Entries, newest first",
+          list.map((e) => [new Date(e.when).toLocaleString(), e.text]),
+        ) +
+        "</div>"
+      : "<p>Nothing recorded yet.</p>";
+    html !== logSeen && (el.innerHTML = logSeen = html);
+  }
   /* crew: command staff from the records, then the simulated roster */
   let crewSeen = "";
   const command = (() => {
@@ -1023,6 +1071,8 @@ border:2px solid rgba(95,185,255,.85);clip-path:polygon(0 22px,22px 0,calc(100% 
   function now() {
     if (page === 1) return crewView();
     if (page === 2) return netView();
+    if (page === 3) return logView();
+    if (page === 4) return shipView();
     if (page) return;
     const $ = (s) => main.querySelector(s);
     if (!$(".gauges")) return;

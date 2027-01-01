@@ -131,6 +131,23 @@
       const w = f.contentWindow;
       window.deckMenu(false);
       w.focus();
+      /* with a keyboard, Esc opens the top menu, so the room's own Back and Portal buttons are not needed */
+      if (!matchMedia("(pointer:coarse)").matches) {
+        const st = w.document.createElement("style");
+        st.textContent = "#kback,#kgate{display:none!important}";
+        w.document.head.appendChild(st);
+        if (w.flip) {
+          const p = document.createElement("button");
+          p.id = "deckPortal";
+          p.textContent = "Portal";
+          p.title = "P";
+          p.onclick = () => {
+            w.flip();
+            p.blur();
+          };
+          document.getElementById("deckBack").after(p);
+        }
+      }
       gl = document.createElement("canvas");
       gl.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none";
       f.after(gl, dirtPic);
@@ -373,5 +390,6 @@
     btn.hidden = emb.hidden = chr.hidden = false;
     window.__skip = false;
     document.getElementById("deckBack").remove();
+    document.getElementById("deckPortal")?.remove();
   };
 })();

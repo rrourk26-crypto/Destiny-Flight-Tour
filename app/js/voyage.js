@@ -227,7 +227,7 @@ function wf(cv, pts) {
   }
   {
     const h = TD.here && K.phase !== "coast",
-      m = TD.pos(),
+      m = WANDER.contact("td"),
       x = h ? sx - 16 : cx + m[0] * S,
       y = h ? sy - 22 : cy - m[1] * S;
     g.fillStyle = "#4d7dff";
@@ -237,7 +237,7 @@ function wf(cv, pts) {
   }
   if (RD && RD.pos) {
     const h = RD.here && K.phase !== "coast",
-      m = RD.pos(),
+      m = WANDER.contact("rd"),
       x = h ? sx - 16 : cx + m[0] * S,
       y = h ? sy + 10 : cy - m[1] * S;
     g.fillStyle = "#ff6a52";

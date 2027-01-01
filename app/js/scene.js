@@ -1252,6 +1252,7 @@ var gt = "cruise",
 function lc(i, e) {
   let t = gt;
   TOSTAR = null;
+  !e && i === "skim" && t !== "skim" && shipLog("Dived into a star to recharge");
   e || (i === "skim" && t !== "skim" ? sunStart("in") : t === "skim" && i !== "skim" && sunStart("out"));
   ((gt = i),
     _t !== "cruise" && (_t = "cruise"),
@@ -1352,6 +1353,14 @@ function iu() {
     nn.set("emptySpace", EMPTY),
     RD.meet(NAV.sought === "rd"),
     TD.meet(NAV.sought === "td"),
+    star ||
+      shipLog(
+        NAV.arrived
+          ? "Arrived at " + NAV.arrived.name
+          : EMPTY
+            ? "Dropped out of FTL in empty space"
+            : "Dropped out of FTL near a planet",
+      ),
     jn(zi + 1, !1),
     (Ma = 0),
     hs.play("jumpOut", 0.8, 0, 3.2) || hs.boom(),

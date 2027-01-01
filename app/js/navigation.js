@@ -23,8 +23,8 @@ var NAV = {
   },
   point(id) {
     if (Array.isArray(id)) return id;
-    if (id === "rd") return RD.pos();
-    if (id === "td") return TD.pos();
+    /* a jump aims at the last sensor fix, not at where they are now */
+    if (id === "rd" || id === "td") return WANDER.contact(id);
     const o = id === null ? null : this.systems()[id];
     return o ? [o.x, o.y] : Qx(ec().across);
   },
@@ -612,13 +612,13 @@ var CHART = {
       q < d && ((d = q), (best = i));
     });
     {
-      let [x, y] = this.screen(...(RD.here && ec().phase !== "coast" ? NAV.pos() : RD.pos()));
+      let [x, y] = this.screen(...(RD.here && ec().phase !== "coast" ? NAV.pos() : WANDER.contact("rd")));
       RD.here && ec().phase !== "coast" && ((x -= 20), (y += 16));
       const q = Math.hypot(x - px, y - py);
       q < Math.max(d, 16) && ((d = q), (best = "rd"));
     }
     {
-      let [x, y] = this.screen(...(TD.here && ec().phase !== "coast" ? NAV.pos() : TD.pos()));
+      let [x, y] = this.screen(...(TD.here && ec().phase !== "coast" ? NAV.pos() : WANDER.contact("td")));
       TD.here && ec().phase !== "coast" && ((x += 26), (y += 20));
       const q = Math.hypot(x - px, y - py);
       q < Math.max(d, 16) && ((d = q), (best = "td"));
@@ -794,8 +794,16 @@ var CHART = {
     });
     {
       const h = TD.here && ec().phase !== "coast";
-      let [x, y] = this.screen(...(h ? NAV.pos() : TD.pos()));
+      let [x, y] = this.screen(...(h ? NAV.pos() : WANDER.contact("td")));
       h && ((x += 26), (y += 20));
+      /* how far she may have wandered since the fix */
+      !h &&
+        ((g.strokeStyle = "rgba(77,125,255,.55)"),
+        (g.lineWidth = 1),
+        g.setLineDash([3, 5]),
+        this.circle(g, WANDER.contact("td"), 0.08),
+        g.setLineDash([]),
+        text(WANDER.age("td"), x, y + 38, "#9cbcff", 11));
       ((g.fillStyle = "#4d7dff"),
         g.fillRect(x - 5, y - 7, 10, 15),
         g.fillRect(x - 2, y - 10, 4, 3),
@@ -804,14 +812,16 @@ var CHART = {
           ((g.strokeStyle = "#fff"), (g.lineWidth = 2), g.beginPath(), g.arc(x, y, 15, 0, 7), g.stroke()));
     }
     {
-      const m = RD.pos(),
-        R = Math.hypot(...m);
-      ((g.strokeStyle = "rgba(255,106,82,.45)"),
+      const h = RD.here && K.phase !== "coast",
+        m = WANDER.contact("rd");
+      let [x, y] = this.screen(...(h ? me : m));
+      !h &&
+        ((g.strokeStyle = "rgba(255,106,82,.55)"),
         (g.lineWidth = 1),
-        g.setLineDash([2, 6]),
-        this.circle(g, [0, 0], R),
-        g.setLineDash([]));
-      let [x, y] = this.screen(...(RD.here && K.phase !== "coast" ? me : m));
+        g.setLineDash([3, 5]),
+        this.circle(g, m, 0.08),
+        g.setLineDash([]),
+        text(WANDER.age("rd"), x, y + 34, "#ff9a86", 11));
       RD.here && K.phase !== "coast" && ((x -= 20), (y += 16));
       ((g.fillStyle = "#ff6a52"),
         g.fillRect(x - 8, y - 3, 16, 7),
@@ -894,7 +904,7 @@ var CHART = {
       this.html(
         card,
         "<h3>TARDIS</h3><p>A blue police box, wandering the galaxy on a path of her own.</p><p>" +
-          (here ? "Nearby now." : "Set a jump to chase her.") +
+          (here ? "Nearby now." : "Last sensor contact " + WANDER.age("td") + ". Set a jump to chase her.") +
           "</p><p>" +
           (here
             ? '<button data-a="td"' + (RD.normal() ? "" : " disabled") + ">Visit</button>"
@@ -919,7 +929,7 @@ var CHART = {
       this.html(
         card,
         "<h3>Red Dwarf</h3><p>Jupiter Mining Corporation ship, on her own slow path round the galaxy.</p><p>" +
-          (here ? "Alongside Destiny now." : "Set a jump to chase her down.") +
+          (here ? "Alongside Destiny now." : "Last sensor contact " + WANDER.age("rd") + ". Set a jump to chase her down.") +
           "</p><p>" +
           (here
             ? '<button data-a="rd"' + (RD.normal() ? "" : " disabled") + ">Visit</button>"

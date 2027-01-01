@@ -118,6 +118,10 @@ var BORG = {
   callAt: -1,
   MIN: 1,
   MAX: 10,
+  /* against this many or more, Destiny runs once her hull is down to this */
+  OUTGUNNED: 6,
+  RETREAT: 50,
+  fled: null,
   lead: null,
   /* one model is built once and copied, with the small parts merged so a fleet stays smooth */
   make() {
@@ -273,6 +277,8 @@ var BORG = {
   start() {
     this.clear();
     this.still = 0;
+    this.held = !1;
+    this.fled = null;
     this.state = "approach";
     this.t = 0;
     this.told = 0;
@@ -501,6 +507,13 @@ var BORG = {
     }
     const c = this.cut;
     c.t += dt;
+    /* in any mode: once the beam is on her, Destiny fights back, which breaks it off before the hull is cut */
+    if (c.t > 2.5 && !this.attacking && war.fuel() > 0.05) {
+      this.attacking = !0;
+      this.held = !1;
+      war.salvo = 0.5;
+      this.anger("Cutting beam detected. Destiny is attacking the cube");
+    }
     DM.quiet = 0;
     const from = zt.worldToLocal(this.g.position.clone()).add(ve(0, -30, 0)),
       lift = Math.max(0, (c.t - 12) / 14),
@@ -580,6 +593,8 @@ var BORG = {
     const toggle = () => {
       if (!this.state) return;
       this.attacking = !this.attacking;
+      /* "Cease fire" holds for the rest of this encounter, tour or not */
+      this.held = !this.attacking;
       this.attacking ? this.anger("Destiny is attacking the cube") : (war.salvo = 0);
       pop.style.display = "none";
     };
@@ -749,6 +764,20 @@ var BORG = {
     war.add(this.shots, new oi(size, size, 9), color, from, { to, mine, cube });
     this.shots[this.shots.length - 1].m.lookAt(zt.localToWorld(to.clone()));
   },
+  /* jump out before she is lost; shooting enough cubes first keeps her in the fight */
+  retreat() {
+    if (this.fled !== null || this.state !== "hostile" || _t !== "cruise" || war.fuel() < 0.1) return;
+    if (this.cubes.length < this.OUTGUNNED || DM.hull > this.RETREAT) return;
+    /* her hull is held here while the drive charges, so the jump always gets away */
+    this.fled = Math.min(15, DM.hull);
+    as = { env: "cruise", until: Date.now() + 4e4 };
+    _t = "charge";
+    Qn = 0;
+    hs.charge();
+    const n = this.cubes.length;
+    shipLog("Retreated by FTL from " + n + " Borg cubes, hull " + Math.round(DM.hull) + "%");
+    this.say("Retreating", "Too many Borg cubes. Destiny is jumping to FTL");
+  },
   tick(dt) {
     SHAT.tick(dt);
     if (this.hole && _t !== "ftl" && Math.random() < dt * 7) {
@@ -797,6 +826,13 @@ var BORG = {
         hs.on ? "The Borg are hailing Destiny" : "Borg hail received (turn sound on to hear it)",
       );
     }
+    /* on tour (not free camera, not flying) Destiny opens fire by herself, a few seconds after the hail */
+    if (this.state !== "approach" && this.t > 20 && !this.attacking && !this.held && !dn && !PILOT.mode) {
+      this.attacking = !0;
+      war.salvo = 0.5;
+      this.anger("Destiny is attacking the Borg");
+    }
+    this.retreat();
     this.cutting(dt);
     if (war.salvo > 0) {
       this.anger("Destiny opened fire. The Borg are returning fire");
@@ -851,6 +887,7 @@ var BORG = {
         }
       } else b.m.position.addScaledVector(d, s / L);
     }
+    this.fled !== null && (DM.hull = Math.max(DM.hull, this.fled));
     for (const c of this.cubes)
       if (c.marks.length && Math.random() < dt * Math.min(6, c.marks.length * 0.25)) {
         const m = c.marks[(Math.random() * c.marks.length) | 0];

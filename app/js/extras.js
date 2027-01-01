@@ -1,4 +1,4 @@
-/* Volume slider, indoor sound, battle difficulty, battle summary and screensaver mode. */
+/* Volume slider, indoor sound, battle difficulty, battle log and screensaver mode. */
 (() => {
   const $ = (id) => document.getElementById(id);
   const button = (id, label, onclick) => {
@@ -16,10 +16,7 @@
 #vol input{width:110px;accent-color:#3d7dff;cursor:pointer}
 #vol span{min-width:4ch;text-align:right}
 body.deck-look #vol,body.saver #vol,body.saver #ui,body.saver #credit,body.saver .roomLabel{display:none!important}
-body.saver,body.saver *{cursor:none!important}
-#summary{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:70;min-width:270px;padding:14px 22px;border-radius:12px;border:1px solid #3d7dff;background:rgba(3,8,18,.9);color:#dcebff;font:13px/1.9 ui-monospace,monospace;cursor:pointer}
-#summary h3{margin:0 0 6px;font-size:14px;letter-spacing:2px;text-transform:uppercase}
-#summary div{display:flex;justify-content:space-between;gap:30px}`;
+body.saver,body.saver *{cursor:none!important}`;
   document.head.appendChild(css);
 
   /* ---------- volume ---------- */
@@ -124,10 +121,8 @@ body.saver,body.saver *{cursor:none!important}
     else war.start();
   }
 
-  /* ---------- battle summary ---------- */
-  let fight = null,
-    panel = null,
-    panelTimer = 0;
+  /* ---------- battle log ---------- */
+  let fight = null;
   const begin = () =>
     (fight = fight || {
       fighters: 0,
@@ -168,9 +163,6 @@ body.saver,body.saver *{cursor:none!important}
   function report(f) {
     const damage = Math.max(0, Math.round(f.hull - f.low));
     if (!f.fighters && !f.mothers && !f.cubes && !damage) return;
-    panel && panel.remove();
-    panel = document.createElement("div");
-    panel.id = "summary";
     const title = f.lost ? "Destiny was lost" : f.jumped ? "Escaped by FTL" : "Battle over";
     const rows = [["Fighters destroyed", f.fighters]];
     f.mothers && rows.push(["Mother ships destroyed", f.mothers]);
@@ -181,13 +173,8 @@ body.saver,body.saver *{cursor:none!important}
       ["Hull now", Math.round(DM.hull) + "%"],
       ["Time", Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0")],
     );
-    panel.innerHTML =
-      "<h3>" + title + "</h3>" + rows.map(([k, v]) => "<div><span>" + k + "</span><b>" + v + "</b></div>").join("");
-    panel.title = "Click to close";
-    panel.onclick = () => panel.remove();
-    document.body.appendChild(panel);
-    clearTimeout(panelTimer);
-    panelTimer = setTimeout(() => panel.remove(), 15000);
+    /* no pop-up: the report goes into the ship database, newest first */
+    nn.set("battleLog", [{ when: Date.now(), title, rows }, ...nn.get("battleLog", [])].slice(0, 50));
   }
 
   /* ---------- screensaver ---------- */
@@ -213,7 +200,6 @@ body.saver,body.saver *{cursor:none!important}
   function sleep() {
     saver = { since: performance.now(), from: null };
     document.body.classList.add("saver");
-    panel && panel.remove();
     dn && $("bFree").click(); // back to the touring camera
     lr && $("bPause").click();
     launched || document.documentElement.requestFullscreen?.().catch(() => {});

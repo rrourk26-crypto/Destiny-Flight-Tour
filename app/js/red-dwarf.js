@@ -1,8 +1,94 @@
 /* ---- Easter egg: Red Dwarf, orbiting a planet deep in the galaxy. Alt+X shows it (debug). ---- */
+/* Red Dwarf and the TARDIS each hold their own spot in the galaxy, well away from Destiny and from
+   each other, drift a little round it, and move on to a new one after a while. */
+/* ship's log: what happened and when, newest first, read in the ship database */
+function shipLog(text) {
+  const list = nn.get("shipLog", []);
+  if (list[0] && list[0].text === text && Date.now() - list[0].when < 6e4) return;
+  nn.set("shipLog", [{ when: Date.now(), text }, ...list].slice(0, 200));
+}
+var WANDER = {
+  HOLD: 20 * 6e4,
+  /* sensors get a fresh, slightly rough fix this often; between fixes the map shows the old one */
+  PING: 8 * 6e4,
+  CATCH: 0.14,
+  seen: {},
+  ping(id, here) {
+    const [x, y] = this.get(id, here),
+      r = here ? 0 : Math.random() * 0.07,
+      a = Math.random() * 6.2832,
+      v = { x: x + r * Math.cos(a), y: y + r * Math.sin(a), t: Date.now() };
+    this.seen[id] = v;
+    nn.set(id + "Seen", v);
+    return v;
+  },
+  contact(id) {
+    const o = id === "rd" ? RD : TD,
+      here = o.here || o.aboard;
+    let v = this.seen[id] || (this.seen[id] = nn.get(id + "Seen", null));
+    /* a fix never moves while a jump is set on it */
+    if (!v || here || (Date.now() - v.t > this.PING && !this.chased(id))) v = this.ping(id, here);
+    return [v.x, v.y];
+  },
+  age(id) {
+    this.contact(id);
+    const m = Math.floor((Date.now() - this.seen[id].t) / 6e4);
+    return m < 1 ? "just now" : m + " min ago";
+  },
+  /* the end of a chase: found only if the fix was still good */
+  chase(id) {
+    if (NAV.gap(NAV.pos(), (id === "rd" ? RD : TD).pos()) < this.CATCH) return !0;
+    this.ping(id);
+    const name = id === "rd" ? "Red Dwarf" : "the TARDIS";
+    shipLog("Lost " + name + ": nothing at the last known position");
+    setTimeout(() => (Ae("status").textContent = "No sign of " + name + ". Sensors have a newer trace"), 1500);
+    return !1;
+  },
+  s: {},
+  chased(id) {
+    const n = NAV.s,
+      f = n && n.flight;
+    return !!n && (n.queue.includes(id) || !!(f && (f.rd === id || (id === "rd" && f.rd === !0))));
+  },
+  pick(id, last) {
+    const other = this.s[id === "rd" ? "td" : "rd"] || nn.get(id === "rd" ? "tdSpot" : "rdSpot", null),
+      avoid = [[NAV.pos(), 0.4]];
+    other && avoid.push([[other.x, other.y], 0.45]);
+    last && avoid.push([last, 0.45]);
+    let best = null,
+      score = -1;
+    for (let n = 0; n < 80 && score < 1; n++) {
+      const r = 0.12 + 0.78 * Math.sqrt(Math.random()),
+        a = Math.random() * 6.2832,
+        c = [r * Math.cos(a), r * Math.sin(a)],
+        q = Math.min(...avoid.map(([p, d]) => NAV.gap(c, p) / d));
+      q > score && ((score = q), (best = c));
+    }
+    return best;
+  },
+  set(id, [x, y]) {
+    const v = (this.s[id] = { x, y, t: Date.now(), p: Math.random() * 6.2832 });
+    nn.set(id + "Spot", v);
+    return v;
+  },
+  move(id) {
+    const v = this.s[id];
+    this.set(id, this.pick(id, v && [v.x, v.y]));
+  },
+  get(id, here) {
+    let v = this.s[id] || (this.s[id] = nn.get(id + "Spot", null));
+    /* Red Dwarf starts 60% of the way into the galaxy */
+    if (!v) v = this.set(id, id === "rd" ? Qx(0.6) : this.pick(id));
+    else if (Date.now() - v.t > this.HOLD && !here && !this.chased(id))
+      v = this.set(id, this.pick(id, [v.x, v.y]));
+    const a = (Date.now() - v.t) / 6e5 + v.p;
+    return [v.x + 0.025 * Math.cos(a), v.y + 0.025 * Math.sin(a)];
+  },
+};
 var RD = {
   m: null,
   loading: !1,
-  here: nn.get("rdHere", 0) === 1,
+  here: !1,
   aboard: !1,
   a: Math.random() * 6.28,
   found: !1,
@@ -28,11 +114,7 @@ var RD = {
   grid: null,
   /* her own path, in galaxy-map coordinates: starts at the 60% mark and laps the centre once per galaxy, home or away */
   pos() {
-    const c = Oh().cycle,
-      [x, y] = Qx(0.6),
-      r = Math.hypot(x, y),
-      a = Math.atan2(y, x) + ((Math.max(0, Date.now() - di) % c) / c) * 6.2832;
-    return [r * Math.cos(a), r * Math.sin(a)];
+    return WANDER.get("rd", this.here || this.aboard);
   },
   /* rolled each time Destiny drops out of FTL: near her path is likely, anywhere else is a long shot */
   odds() {
@@ -40,9 +122,13 @@ var RD = {
     return Math.max(0.04, 0.9 * Math.exp(-((d / 0.16) ** 2)));
   },
   meet(sought) {
+    /* Destiny is leaving her behind: she moves on */
+    this.here && !sought && WANDER.move("rd");
+    sought = sought && WANDER.chase("rd");
     ((this.here = ec().phase !== "coast" && (!!sought || Math.random() < this.odds())),
       (this.told = !1),
       nn.set("rdHere", this.here ? 1 : 0),
+      this.here && shipLog("Red Dwarf sighted alongside"),
       (this.a = Math.random() * 6.28));
   },
   async load() {
@@ -875,6 +961,7 @@ totalEmissiveRadiance+=lamp;`,
     if (!this.normal())
       return void (Ae("status").textContent = "Red Dwarf can only be visited during sublight cruise");
     (this.load(), this.loadBug(), this.build());
+    shipLog("Visited Red Dwarf");
     (PILOT.el && !PILOT.el.hidden && PILOT.act("off"), war.on && war.clear());
     ((this.aboard = !0),
       (this.mode = "tour"),
